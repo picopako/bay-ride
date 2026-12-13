@@ -22,6 +22,7 @@ interface Theme {
   icon: string
   hint: string
   actions: [string, () => void][]
+  resolution?: number
   enter?(): void
   leave?(): void
   release?(): void

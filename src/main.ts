@@ -628,8 +628,9 @@ function frame(now: number) {
   if (warm === WARM_FRAMES && !started) {
     started = true;
     if (!SHOT) vr = installXR(THREE, renderer, scene, chase.cam, {
+      resolution: .58,
       title: '海湾航标|Bay beacon', sides: 6, colors: ['#092c43', '#6ed8e8', '#fff0cc'],
-    icon: 'M-38 6 L38 6 L25 22 H-24 Z M0 1 V-34 L28 -1 Z M-7 -26 L-7 -1 H-27 Z M-36 30 Q-26 24 -12 30 T12 30 T36 30',
+      icon: 'M-38 6 L38 6 L25 22 H-24 Z M0 1 V-34 L28 -1 Z M-7 -26 L-7 -1 H-27 Z M-36 30 Q-26 24 -12 30 T12 30 T36 30',
       hint: '右捏前进 · 看向航向 · 左捏跳跃或下船|R move · Look to steer · L jump or disembark',
       enter() {
         audio.start();

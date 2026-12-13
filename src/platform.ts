@@ -158,7 +158,13 @@ function overrides(t: Tier): Tier {
   return o as unknown as Tier;
 }
 
-export const TIER: Tier = overrides(PLATFORM.phone ? PHONE : DESKTOP);
+// Pico Browser can present a Linux desktop UA, even on a standalone headset.
+const headset = /PicoBrowser|Quest|OculusBrowser/i.test(ua) && FORCED === null;
+const XR_TIER: Tier = {
+  ...PHONE, dpr: 1, seaMesh: 3, treeCards: .22, dune: .32, shadow: 768,
+  charShadow: 256, shadowEvery: 6, refl: [.24, 4, 0],
+};
+export const TIER: Tier = overrides(headset ? XR_TIER : PLATFORM.phone ? PHONE : DESKTOP);
 
 /** What the GPU can render to: half-float colour targets, and how many MSAA samples each format takes. */
 export interface GpuCaps {
