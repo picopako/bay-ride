@@ -1,3 +1,4 @@
+import { installXR } from './pico.mjs';
 import * as THREE from "three";
 import { G, specializeUber } from "./render/materials";
 import { Post } from "./render/post";
@@ -447,7 +448,8 @@ function drawScene(px: number, pz: number): void {
   G.uStars.value = stars;
   G.uMoonCol.value.copy(_moon);
   post.setNear(chase.cam.near);
-  post.render(scene, chase.cam, t);
+  if (vr?.active) vr.draw();
+  else post.render(scene, chase.cam, t);
   gpuT?.end(q);
 }
 
@@ -471,11 +473,19 @@ function watch(interval: number): void {
   watchSkip = waiting;
 }
 
+let vr: ReturnType<typeof installXR> | undefined;
 function frame(now: number) {
+  if (waiting || (vr?.active && !vr.begin(now))) return;
+  if (vr?.active) {
+    Object.assign(input.stick, { on: true, x: explore.onFoot ? vr.x : vr.drive, y: explore.onFoot ? vr.y : vr.thrust });
+    if (vr.pressed) {
+      if (explore.onFoot) input.jumps++;
+      else explore.pressF();
+    }
+  }
   // A phone held upright during play: the landscape prompt shows and the bay waits behind it.
-  if (started && !waiting && isPortrait()) {
+  if (started && !vr?.active && isPortrait()) {
     last = now;
-    requestAnimationFrame(frame);
     return;
   }
   const c0 = performance.now();
@@ -617,6 +627,17 @@ function frame(now: number) {
   }
   if (warm === WARM_FRAMES && !started) {
     started = true;
+    if (!SHOT) vr = installXR(THREE, renderer, scene, chase.cam, {
+      title: '海湾航标|Bay beacon', sides: 6, colors: ['#092c43', '#6ed8e8', '#fff0cc'],
+    icon: 'M-38 6 L38 6 L25 22 H-24 Z M0 1 V-34 L28 -1 Z M-7 -26 L-7 -1 H-27 Z M-36 30 Q-26 24 -12 30 T12 30 T36 30',
+      hint: '右捏前进 · 看向航向 · 左捏跳跃或下船|R move · Look to steer · L jump or disembark',
+      enter() {
+        audio.start();
+        if (waiting) { waiting = false; last = performance.now(); loader.remove(); beginPlay(); }
+      },
+      release() { Object.assign(input.stick, { on: false, x: 0, y: 0 }); },
+      actions: [['上下船|Board / exit', () => explore.pressF()], ['船上视角|Boat view', () => chase.toggle()], ['换时辰|Time', () => tod.set(PRESETS[(PRESETS.indexOf(tod.preset) + 1) % PRESETS.length], true)]],
+    });
     post.warmSmaa();
     bootLog.push(["total", Math.round(performance.now() - bootT0)]);
     if (SKIP_INTRO) {
@@ -635,16 +656,15 @@ function frame(now: number) {
         last = performance.now();
         loader.dissolve();
         beginPlay();
-        requestAnimationFrame(frame);
       });
       return;
     }
   }
   if (FROZEN && window.__ready && CAP.time !== null) {
+    renderer.setAnimationLoop(null);
     // Frozen capture: nothing changes any more, so stop drawing (keeps the GPU idle).
     return;
   }
-  requestAnimationFrame(frame);
 }
 
 // Every time of day once through the whole pipeline (dusk and night turn on the lamps and the
@@ -663,7 +683,7 @@ if (params.get("timelapse") !== "1") {
   tod.update(0);
   bootLog.push(["presets", Math.round(performance.now() - s)]);
 }
-requestAnimationFrame(frame);
+renderer.setAnimationLoop(frame);
 
 declare global {
   interface Window {
